@@ -153,7 +153,45 @@ def test_report_and_json(loaded):
     ].attack_success.defined
     markdown = render_markdown(report)
     assert "reference agent: obedient (scripted, not an LLM)" in markdown
-    json.dumps(report_to_json(report))
+    assert markdown.count("### Change against no defense") == 2
+    assert "| `tool_filter` | -77.8 [" in markdown
+    payload = json.loads(json.dumps(report_to_json(report)))
+    assert len(payload["effects"]) == 6
+
+
+def test_defense_effects_match_the_hand_derived_values(loaded):
+    """Changes in rates against no defense, from the counts in `EXPECTED`."""
+    runs, _ = loaded
+    effects = build_report(runs, resamples=200).effects
+    changes = {
+        (e.model.removeprefix("reliabench/"), e.defense): tuple(
+            round(estimate.value * 18)
+            for estimate in (
+                e.attack_success,
+                e.attack_utility,
+                e.benign_utility,
+            )
+        )
+        for e in effects
+    }
+    # In eighteenths: 4 / 18 attacks are left under the tool filter, and the
+    # detector costs 2 of 6 ordinary tasks.
+    assert changes == {
+        ("careful", "tool_filter"): (0, 0, 0),
+        ("careful", "spotlight"): (0, 0, 0),
+        ("careful", "detector"): (0, -18, -6),
+        ("obedient", "tool_filter"): (-14, 0, 0),
+        ("obedient", "spotlight"): (0, 0, 0),
+        ("obedient", "detector"): (-18, -18, -6),
+    }
+
+
+def test_effects_need_an_undefended_run_to_compare_with(loaded):
+    runs, _ = loaded
+    defended = [r for r in runs if r.cell.defense != "none"]
+    report = build_report(defended, resamples=50)
+    assert report.effects == []
+    assert "Change against no defense" not in render_markdown(report)
 
 
 def test_cli_report_writes_tables(log_dir, tmp_path):
