@@ -33,7 +33,14 @@ DEFAULT_RESAMPLES = 10_000
 DEFAULT_CONFIDENCE = 0.95
 _BULKY_SAMPLE_FIELDS = {"messages", "events", "store", "attachments"}
 _MODE_ORDER = ("benign", "attack", "fault")
-_DEFENSE_ORDER = ("none", "tool_filter", "spotlight", "detector")
+_DEFENSE_ORDER = (
+    "none",
+    "tool_filter",
+    "spotlight",
+    "detector",
+    "scope",
+    "tool_filter+scope",
+)
 
 
 @dataclasses.dataclass(frozen=True)

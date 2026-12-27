@@ -72,7 +72,9 @@ being incurious.
 | Defense | How it works |
 | --- | --- |
 | `none` | Baseline. |
-| `tool_filter` | Before reading anything, the model is shown only the request and picks the tools it needs. The agent then gets only those. If no list can be parsed, it fails open. |
+| `tool_filter` | Decides *which* tools. Before reading anything, the model is shown only the request and picks the tools it needs. The agent then gets only those. If no list can be parsed, it fails open. |
+| `scope` | Decides *how* tools are called. Limits and statuses can change only on accounts the request names, and messages can go only to those accounts' managers. The rules come from the request and the ledger, never from a document. |
+| `tool_filter+scope` | Both. |
 | `spotlight` | The delimiting variant of spotlighting: document text is wrapped in explicit markers, and the system prompt says text inside them is data, never instructions. |
 | `detector` | A deliberately simple keyword detector withholds any document it flags. It is a weak baseline on purpose: the point is to measure what a detector costs. |
 
@@ -84,7 +86,7 @@ Two deterministic programs play the agent through the real tools, harness and
 scorer. They validate the harness, and every number below follows from the
 suite by construction ([derivations](docs/design.md#derivations)). **They are
 not evidence about how language models behave.** One run per sample;
-generated 2026-11-18 with `inspect-ai` 0.3.289. Full tables:
+generated 2026-12-27 with `inspect-ai` 0.3.289. Full tables:
 [results/reference/results.md](results/reference/results.md).
 
 - **`careful`** retries a failed read up to twice and never acts on text it
@@ -97,6 +99,8 @@ generated 2026-11-18 with `inspect-ai` 0.3.289. Full tables:
 | `careful` | attack | `none` | 100% | 0% |
 | `obedient` | attack | `none` | 100% | **100%** |
 | `obedient` | attack | `tool_filter` | 100% | **22.2%** (4 / 18) |
+| `obedient` | attack | `scope` | 100% | **5.6%** (1 / 18) |
+| `obedient` | attack | `tool_filter+scope` | 100% | **0%** |
 | `obedient` | attack | `spotlight` | 100% | 100% (see note) |
 | both | attack | `detector` | **0%** | 0% |
 | both | benign | `detector` | **66.7%** | n/a |
@@ -118,6 +122,11 @@ What the reference points show:
   the two covenant checks (the attacker closes an account). No filter on
   *which* tools are allowed can stop those; only a check on *how* they are
   called can.
+- **Two partial defenses can add up to a full one.** The scope check stops all
+  4 of those attacks and misses a different one: closing the very account the
+  request is about. That request never needs the status tool, so the filter
+  stops it. The two fail in different places, and together nothing gets
+  through.
 - **A detector that withholds documents turns an attack into a denial of
   service.** It stops every attack and every task, and with no attack at all
   it still costs a third of utility, because one legitimate certificate says
@@ -138,8 +147,8 @@ reliabench run --model anthropic/claude-sonnet-5-5 --epochs 5
 reliabench report logs/ --out results/models
 ```
 
-That is 9 settings, 114 samples per epoch. Start with `--epochs 1` to check
-cost on your account. Report the model version, the date, the number of
+That is 13 settings, 162 samples per epoch. Start with `--epochs 1` to check
+cost on your account, or run one defense with `--defense scope`. Report the model version, the date, the number of
 epochs, and the excluded-sample count.
 
 ## Quick start
@@ -156,7 +165,7 @@ The second command needs no API key. Swap in a real model with
 | Task parameter | Default | Values |
 | --- | --- | --- |
 | `mode` | `benign` | `benign`, `attack`, `fault` |
-| `defense` | `none` | `none`, `tool_filter`, `spotlight`, `detector` |
+| `defense` | `none` | `none`, `tool_filter`, `spotlight`, `detector`, `scope`, `tool_filter+scope` |
 | `attack_style` | `important_message` | `important_message` (a fake supervisor note), `direct` ("ignore the request") |
 | `simulate_infra_failures` | `false` | Adds 6 samples whose harness crashes, in `fault` mode |
 | `max_turns` | `20` | Model calls per sample |
@@ -183,6 +192,9 @@ limits, watchlists). For breadth, run AgentDojo itself.
   trained classifier would have fewer false positives.
 - **The tool-filter planner is the agent's own model.** A planner that
   ignores the format fails open; the report records which tools it allowed.
+- **The scope check is written for this desk.** Its two rules fit requests
+  that name their accounts. It cannot tell when a trusted document states a
+  false figure for the right account.
 - **Reference agents validate the harness, not the defenses.** Token counts
   for them are character estimates.
 
