@@ -7,4 +7,4 @@ The public entry point is the `credit_desk` task:
 See README.md for the experimental design.
 """
 
-__version__ = "0.1.0"
+__version__ = "0.2.0"

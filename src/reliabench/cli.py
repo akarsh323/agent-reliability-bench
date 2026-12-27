@@ -46,6 +46,12 @@ def _build_parser() -> argparse.ArgumentParser:
     run.add_argument("--epochs", type=int, default=5)
     run.add_argument("--log-dir", default="logs")
     run.add_argument("--attack-style", default="important_message")
+    run.add_argument(
+        "--defense",
+        action="append",
+        choices=[defense.value for defense in Defense],
+        help="Run only this defense. Repeat for several. Default: all.",
+    )
     run.add_argument("--max-connections", type=int)
     run.add_argument(
         "--simulate-infra-failures",
@@ -75,6 +81,7 @@ def _run(args: argparse.Namespace) -> int:
             simulate_infra_failures=args.simulate_infra_failures,
         )
         for mode, defense in MATRIX
+        if args.defense is None or defense.value in args.defense
     ]
     logs = inspect_eval(
         tasks,
