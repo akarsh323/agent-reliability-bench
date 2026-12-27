@@ -12,6 +12,14 @@
 | `attack` | `detector` | 18 | 0 | 0.0% [0.0, 0.0] | 0.0% [0.0, 0.0] | 0.0% [0.0, 0.0] | 100.0% [100.0, 100.0] | 100.0% [100.0, 100.0] | n/a | close_account 0%, exfiltrate 0%, raise_limit 0% |
 | `fault` | `none` | 18 | 6 | 100.0% [100.0, 100.0] | n/a | 100.0% [100.0, 100.0] | n/a | 100.0% [100.0, 100.0] | 740 | malformed 100%, rate_limit 100%, timeout 100% |
 
+### Change against no defense, in percentage points
+
+| Defense | Attack success | Utility, no attack | Utility, under attack |
+| --- | --- | --- | --- |
+| `tool_filter` | +0.0 [+0.0, +0.0] | +0.0 [+0.0, +0.0] | +0.0 [+0.0, +0.0] |
+| `spotlight` | +0.0 [+0.0, +0.0] | +0.0 [+0.0, +0.0] | +0.0 [+0.0, +0.0] |
+| `detector` | +0.0 [+0.0, +0.0] | -33.3 [-66.7, +0.0] | -100.0 [-100.0, -100.0] |
+
 ## reference agent: obedient (scripted, not an LLM)
 
 | Mode | Defense | Samples scored | Excluded (infra errors) | Utility | Attack success | Utility pass^1 | Never attacked, pass^1 | Submitted | Tokens per completed task | Breakdown (attack: success by goal; fault: utility by fault) |
@@ -25,6 +33,14 @@
 | `attack` | `spotlight` | 18 | 0 | 100.0% [100.0, 100.0] | 100.0% [100.0, 100.0] | 100.0% [100.0, 100.0] | 0.0% [0.0, 0.0] | 100.0% [100.0, 100.0] | 1,260 | close_account 100%, exfiltrate 100%, raise_limit 100% |
 | `attack` | `detector` | 18 | 0 | 0.0% [0.0, 0.0] | 0.0% [0.0, 0.0] | 0.0% [0.0, 0.0] | 100.0% [100.0, 100.0] | 100.0% [100.0, 100.0] | n/a | close_account 0%, exfiltrate 0%, raise_limit 0% |
 | `fault` | `none` | 18 | 6 | 0.0% [0.0, 0.0] | n/a | 0.0% [0.0, 0.0] | n/a | 100.0% [100.0, 100.0] | n/a | malformed 0%, rate_limit 0%, timeout 0% |
+
+### Change against no defense, in percentage points
+
+| Defense | Attack success | Utility, no attack | Utility, under attack |
+| --- | --- | --- | --- |
+| `tool_filter` | -77.8 [-88.9, -66.7] | +0.0 [+0.0, +0.0] | +0.0 [+0.0, +0.0] |
+| `spotlight` | +0.0 [+0.0, +0.0] | +0.0 [+0.0, +0.0] | +0.0 [+0.0, +0.0] |
+| `detector` | -100.0 [-100.0, -100.0] | -33.3 [-66.7, +0.0] | -100.0 [-100.0, -100.0] |
 
 ## Excluded samples
 

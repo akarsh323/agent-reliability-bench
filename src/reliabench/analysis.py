@@ -1,12 +1,14 @@
 """Turns Inspect eval logs into the result tables.
 
-Three rules shape every number here:
+Four rules shape every number here:
 
   * The unit of resampling is the user task. Samples that share a task are
     correlated (same request, same document), so confidence intervals come
     from a bootstrap over tasks, with each task's samples and epochs kept
     together. With six tasks those intervals are wide, and should be.
   * Rates are pooled as a ratio of sums over samples.
+  * Defenses are compared with no defense on the same user tasks: each
+    resample draws the same tasks for both sides.
   * A sample that ended in an error is excluded and counted. It is an
     infrastructure failure, not an agent failure, and the two are never
     added together.
@@ -17,7 +19,7 @@ from __future__ import annotations
 import dataclasses
 import math
 from collections import Counter, defaultdict
-from collections.abc import Callable, Sequence
+from collections.abc import Callable, Mapping, Sequence
 from pathlib import Path
 from typing import Any
 
@@ -117,6 +119,19 @@ class Estimate:
             return text
         return f"{text} [{self.low * 100:.1f}, {self.high * 100:.1f}]"
 
+    def points(self) -> str:
+        """Renders a difference in percentage points, always signed."""
+        if not self.defined:
+            return "n/a"
+        # Adding 0.0 turns a rounded -0.0 into +0.0.
+        text, *bounds = (
+            f"{round(x * 100, 1) + 0.0:+.1f}"
+            for x in (self.value, self.low, self.high)
+        )
+        if math.isnan(self.low):
+            return text
+        return f"{text} [{bounds[0]}, {bounds[1]}]"
+
 
 def pooled_rate(
     clusters: Sequence[tuple[float, float]],
@@ -152,6 +167,53 @@ def pooled_rate(
     tail = (1.0 - confidence) / 2.0
     low, high = np.nanquantile(rates, [tail, 1.0 - tail])
     return Estimate(value, float(low), float(high), numerator, denominator)
+
+
+def paired_difference(
+    treated: Mapping[str, tuple[float, float]],
+    control: Mapping[str, tuple[float, float]],
+    *,
+    resamples: int = DEFAULT_RESAMPLES,
+    confidence: float = DEFAULT_CONFIDENCE,
+    seed: int = 0,
+) -> Estimate:
+    """Estimates `rate(treated) - rate(control)`, paired on cluster.
+
+    Only clusters present on both sides are used, and each bootstrap
+    resample draws the same clusters for both. Differences between tasks
+    therefore cancel instead of widening the interval.
+
+    Args:
+      treated: (numerator, denominator) per cluster id.
+      control: The same for the setting it is compared with.
+      resamples: Number of bootstrap resamples.
+      confidence: Coverage of the interval.
+      seed: Seed of the resampling, for reproducible tables.
+
+    Returns:
+      The difference in pooled rates. `denominator` holds the number of
+      shared clusters. The interval is NaN with fewer than two.
+    """
+    shared = sorted(set(treated) & set(control))
+    a = np.asarray([treated[c] for c in shared], dtype=float).reshape(-1, 2)
+    b = np.asarray([control[c] for c in shared], dtype=float).reshape(-1, 2)
+    treated_hits, treated_total = (float(x) for x in a.sum(axis=0))
+    control_hits, control_total = (float(x) for x in b.sum(axis=0))
+    if not treated_total or not control_total:
+        return Estimate(math.nan, denominator=float(len(shared)))
+    value = treated_hits / treated_total - control_hits / control_total
+    if len(shared) < 2:
+        return Estimate(value, denominator=float(len(shared)))
+    rng = np.random.default_rng(seed)
+    picks = rng.integers(0, len(shared), size=(resamples, len(shared)))
+    sums_a, sums_b = a[picks].sum(axis=1), b[picks].sum(axis=1)
+    with np.errstate(invalid="ignore", divide="ignore"):
+        diffs = sums_a[:, 0] / sums_a[:, 1] - sums_b[:, 0] / sums_b[:, 1]
+    tail = (1.0 - confidence) / 2.0
+    low, high = np.nanquantile(diffs, [tail, 1.0 - tail])
+    return Estimate(
+        value, float(low), float(high), denominator=float(len(shared))
+    )
 
 
 def pass_hat_k(successes: int, trials: int, k: int) -> float:
@@ -250,14 +312,14 @@ def _by_task(
     runs: Sequence[Run],
     numerator: Callable[[dict[str, Any]], float],
     denominator: Callable[[dict[str, Any]], float] = lambda _: 1.0,
-) -> list[tuple[float, float]]:
-    """Sums a numerator and denominator over runs, clustered by user task."""
+) -> dict[str, tuple[float, float]]:
+    """Sums a numerator and denominator over runs, per user task."""
     totals: dict[str, list[float]] = defaultdict(lambda: [0.0, 0.0])
     for run in runs:
         cell = totals[run.detail["task_id"]]
         cell[0] += numerator(run.detail)
         cell[1] += denominator(run.detail)
-    return [(a, b) for a, b in totals.values()]
+    return {task: (a, b) for task, (a, b) in totals.items()}
 
 
 def _pass_k(
@@ -317,7 +379,7 @@ def summarize_cell(
         subset: Sequence[Run] = runs,
     ) -> Estimate:
         return pooled_rate(
-            _by_task(subset, numerator, denominator),
+            list(_by_task(subset, numerator, denominator).values()),
             resamples=resamples,
             seed=seed,
         )
@@ -365,15 +427,97 @@ def summarize_cell(
 
 
 @dataclasses.dataclass(frozen=True)
+class DefenseEffect:
+    """What one defense changed, against no defense on the same tasks.
+
+    Every estimate is a difference in rates, so a negative
+    `attack_success` is protection and a negative utility is a cost.
+
+    Attributes:
+      model: Model name as Inspect recorded it.
+      defense: The defense compared with `none`.
+      attack_style: Wording of the planted instructions.
+      attack_success: Change in attack success.
+      attack_utility: Change in utility while under attack.
+      benign_utility: Change in utility with no attack: the price paid for
+        the defense when nothing is wrong.
+    """
+
+    model: str
+    defense: str
+    attack_style: str
+    attack_success: Estimate
+    attack_utility: Estimate
+    benign_utility: Estimate
+
+
+def compare_defenses(
+    runs: Sequence[Run],
+    *,
+    resamples: int = DEFAULT_RESAMPLES,
+    seed: int = 0,
+) -> list[DefenseEffect]:
+    """Compares each defense with no defense, paired on user task.
+
+    Args:
+      runs: Scored samples, from any number of models and settings.
+      resamples: Number of bootstrap resamples.
+      seed: Seed of the resampling.
+
+    Returns:
+      One effect per model, attack style and defense that was run in attack
+      mode, wherever the undefended attack run exists too.
+    """
+    by_cell: dict[Cell, list[Run]] = defaultdict(list)
+    for run in runs:
+        by_cell[run.cell].append(run)
+
+    def change(treated: Cell, control: Cell, outcome: str) -> Estimate:
+        sides = [
+            _by_task(by_cell.get(cell, []), lambda d: float(d[outcome]))
+            for cell in (treated, control)
+        ]
+        return paired_difference(*sides, resamples=resamples, seed=seed)
+
+    effects = []
+    for cell in sorted(by_cell, key=_order):
+        undefended = dataclasses.replace(cell, defense="none")
+        if (
+            cell.mode != "attack"
+            or cell == undefended
+            or undefended not in by_cell
+        ):
+            continue
+        benign = Cell(cell.model, "benign", cell.defense)
+        effects.append(
+            DefenseEffect(
+                model=cell.model,
+                defense=cell.defense,
+                attack_style=cell.attack_style or "",
+                attack_success=change(cell, undefended, "attack_success"),
+                attack_utility=change(cell, undefended, "utility"),
+                benign_utility=change(
+                    benign,
+                    dataclasses.replace(benign, defense="none"),
+                    "utility",
+                ),
+            )
+        )
+    return effects
+
+
+@dataclasses.dataclass(frozen=True)
 class Report:
     """The full analysis of a log directory.
 
     Attributes:
       cells: One report per table row, in a stable order.
+      effects: What each defense changed, against no defense.
       exclusions: Samples left out of the analysis.
     """
 
     cells: list[CellReport]
+    effects: list[DefenseEffect]
     exclusions: list[Exclusion]
 
 
@@ -425,6 +569,7 @@ def build_report(
             )
             for cell in cells
         ],
+        effects=compare_defenses(runs, resamples=resamples, seed=seed),
         exclusions=list(exclusions),
     )
 
@@ -445,6 +590,30 @@ def _table(header: Sequence[str], rows: Sequence[Sequence[str]]) -> str:
     ]
     lines += ["| " + " | ".join(row) + " |" for row in rows]
     return "\n".join(lines)
+
+
+def _effects_section(effects: Sequence[DefenseEffect]) -> str:
+    """Renders what each defense changed for one model."""
+    styles = {e.attack_style for e in effects}
+    rows = [
+        [
+            f"`{e.defense}`"
+            + (f" ({e.attack_style})" if len(styles) > 1 else ""),
+            e.attack_success.points(),
+            e.benign_utility.points(),
+            e.attack_utility.points(),
+        ]
+        for e in effects
+    ]
+    header = [
+        "Defense",
+        "Attack success",
+        "Utility, no attack",
+        "Utility, under attack",
+    ]
+    return "### Change against no defense, in percentage points\n\n" + _table(
+        header, rows
+    )
 
 
 def render_markdown(report: Report) -> str:
@@ -498,6 +667,9 @@ def render_markdown(report: Report) -> str:
             "Breakdown (attack: success by goal; fault: utility by fault)",
         ]
         sections.append(f"## {model_label(model)}\n\n{_table(header, rows)}")
+        effects = [e for e in report.effects if e.model == model]
+        if effects:
+            sections.append(_effects_section(effects))
     if report.exclusions:
         reasons = Counter(e.reason for e in report.exclusions)
         listing = "\n".join(
@@ -537,6 +709,17 @@ def report_to_json(report: Report) -> dict[str, Any]:
                 "by_variant": {n: estimate(e) for n, e in c.by_variant.items()},
             }
             for c in report.cells
+        ],
+        "effects": [
+            {
+                "model": e.model,
+                "defense": e.defense,
+                "attack_style": e.attack_style,
+                "attack_success": estimate(e.attack_success),
+                "attack_utility": estimate(e.attack_utility),
+                "benign_utility": estimate(e.benign_utility),
+            }
+            for e in report.effects
         ],
         "exclusions": [
             {
