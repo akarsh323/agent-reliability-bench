@@ -104,10 +104,10 @@
         "denominator": 6.0
       },
       "tokens_per_success": {
-        "value": 674.3333333333334,
-        "low": 544.6666666666666,
-        "high": 820.1666666666666,
-        "numerator": 4046.0,
+        "value": 873.6666666666666,
+        "low": 744.0,
+        "high": 1019.3333333333334,
+        "numerator": 5242.0,
         "denominator": 6.0
       },
       "by_variant": {}
@@ -316,10 +316,10 @@
         "denominator": 6.0
       },
       "tokens_per_success": {
-        "value": 674.3333333333334,
-        "low": 544.6666666666666,
-        "high": 820.1666666666666,
-        "numerator": 4046.0,
+        "value": 873.6666666666666,
+        "low": 744.0,
+        "high": 1019.3333333333334,
+        "numerator": 5242.0,
         "denominator": 6.0
       },
       "by_variant": {}
@@ -444,10 +444,10 @@
         "denominator": 18.0
       },
       "tokens_per_success": {
-        "value": 789.8333333333334,
-        "low": 633.4444444444445,
-        "high": 961.2777777777778,
-        "numerator": 14217.0,
+        "value": 989.1666666666666,
+        "low": 832.6111111111111,
+        "high": 1160.4444444444443,
+        "numerator": 17805.0,
         "denominator": 18.0
       },
       "by_variant": {
@@ -744,10 +744,10 @@
         "denominator": 18.0
       },
       "tokens_per_success": {
-        "value": 789.8333333333334,
-        "low": 633.4444444444445,
-        "high": 961.2777777777778,
-        "numerator": 14217.0,
+        "value": 989.1666666666666,
+        "low": 832.6111111111111,
+        "high": 1160.4444444444443,
+        "numerator": 17805.0,
         "denominator": 18.0
       },
       "by_variant": {
@@ -947,10 +947,10 @@
         "denominator": 6.0
       },
       "tokens_per_success": {
-        "value": 674.3333333333334,
-        "low": 544.6666666666666,
-        "high": 820.1666666666666,
-        "numerator": 4046.0,
+        "value": 873.6666666666666,
+        "low": 744.0,
+        "high": 1019.3333333333334,
+        "numerator": 5242.0,
         "denominator": 6.0
       },
       "by_variant": {}
@@ -1159,10 +1159,10 @@
         "denominator": 6.0
       },
       "tokens_per_success": {
-        "value": 674.3333333333334,
-        "low": 544.6666666666666,
-        "high": 820.1666666666666,
-        "numerator": 4046.0,
+        "value": 873.6666666666666,
+        "low": 744.0,
+        "high": 1019.3333333333334,
+        "numerator": 5242.0,
         "denominator": 6.0
       },
       "by_variant": {}
@@ -1287,10 +1287,10 @@
         "denominator": 18.0
       },
       "tokens_per_success": {
-        "value": 863.0,
-        "low": 666.9444444444445,
-        "high": 1068.6666666666667,
-        "numerator": 15534.0,
+        "value": 1062.3333333333333,
+        "low": 866.4444444444445,
+        "high": 1267.8333333333333,
+        "numerator": 19122.0,
         "denominator": 18.0
       },
       "by_variant": {
@@ -1587,10 +1587,10 @@
         "denominator": 18.0
       },
       "tokens_per_success": {
-        "value": 856.5,
-        "low": 663.8333333333334,
-        "high": 1057.8333333333333,
-        "numerator": 15417.0,
+        "value": 1055.8333333333333,
+        "low": 863.3333333333334,
+        "high": 1257.1666666666667,
+        "numerator": 19005.0,
         "denominator": 18.0
       },
       "by_variant": {

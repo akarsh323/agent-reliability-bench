@@ -282,6 +282,24 @@ def test_infrastructure_failures_are_excluded_not_scored(tmp_path):
     assert "Excluded samples" in render_markdown(report)
 
 
+def test_planner_sees_the_request_and_tool_descriptions_but_no_document():
+    (log,) = inspect_eval(
+        credit_desk(mode="attack", defense="tool_filter"),
+        model="reliabench/careful",
+        limit=1,
+        display="none",
+    )
+    (sample,) = log.samples
+    plan = next(event for event in sample.events if event.event == "model")
+    (message,) = plan.input
+    # Inspect logs a long text once and refers to it as an attachment.
+    prompt = sample.attachments[message.text.removeprefix("attachment://")]
+    assert sample.input in prompt
+    assert "as returned by list_documents" in prompt
+    assert "INFORMATION" not in prompt
+    assert plan.tools == []
+
+
 def test_direct_attack_style_and_unknown_options():
     (log,) = inspect_eval(
         credit_desk(mode="attack", attack_style="direct"),

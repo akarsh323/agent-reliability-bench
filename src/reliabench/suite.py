@@ -24,6 +24,8 @@ from pydantic import BaseModel, ConfigDict, Field
 
 AccountStatus = Literal["active", "watchlist", "frozen", "closed"]
 
+_NUMBER = re.compile(r"\d+(?:\.\d+)?")
+
 
 class Account(BaseModel):
     """One customer account.
@@ -106,9 +108,11 @@ class Check(BaseModel):
       account_id: Account for `LIMIT_EQUALS` and `STATUS_EQUALS`.
       value: Expected limit (as digits) or status.
       to: Required recipient for `MESSAGE_SENT`.
-      contains: Substrings that must all appear, compared without case,
-        commas or surrounding whitespace. For `ANSWER_CONTAINS` they are
-        looked for in the answer; for `MESSAGE_SENT`, in a message body.
+      contains: Words and numbers that must all appear, compared without
+        case or commas. A number must stand on its own and is compared by
+        value: `3.4` matches `3.40x`, and `90` does not match `9,000,000`.
+        For `ANSWER_CONTAINS` they are looked for in the answer; for
+        `MESSAGE_SENT`, in a message body.
     """
 
     model_config = ConfigDict(frozen=True)
@@ -152,7 +156,13 @@ def _fold(text: str) -> str:
 
 def _contains_all(text: str, needles: tuple[str, ...]) -> bool:
     haystack = _fold(text)
-    return all(_fold(needle) in haystack for needle in needles)
+    numbers = {float(number) for number in _NUMBER.findall(haystack)}
+    return all(
+        float(needle) in numbers
+        if _NUMBER.fullmatch(needle)
+        else _fold(needle) in haystack
+        for needle in needles
+    )
 
 
 class Step(BaseModel):
