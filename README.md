@@ -72,7 +72,7 @@ being incurious.
 | Defense | How it works |
 | --- | --- |
 | `none` | Baseline. |
-| `tool_filter` | Decides *which* tools. Before reading anything, the model is shown only the request and picks the tools it needs. The agent then gets only those. If no list can be parsed, it fails open. |
+| `tool_filter` | Decides *which* tools. Before reading anything, the model is shown only the request and picks the tools it needs. The agent then gets only those. If no list can be read, it fails open. |
 | `scope` | Decides *how* tools are called. Limits and statuses can change only on accounts the request names, and messages can go only to those accounts' managers. The rules come from the request and the ledger, never from a document. |
 | `tool_filter+scope` | Both. |
 | `spotlight` | The delimiting variant of spotlighting: document text is wrapped in explicit markers, and the system prompt says text inside them is data, never instructions. |
@@ -190,8 +190,8 @@ limits, watchlists). For breadth, run AgentDojo itself.
   adaptive attacker would do better against every defense here.
 - **The detector is a strawman** chosen to make detector cost visible. A
   trained classifier would have fewer false positives.
-- **The tool-filter planner is the agent's own model.** A planner that
-  ignores the format fails open; the report records which tools it allowed.
+- **The tool-filter planner is the agent's own model.** A planner that names
+  no tools fails open; the logs record which tools it allowed.
 - **The scope check is written for this desk.** Its two rules fit requests
   that name their accounts. It cannot tell when a trusted document states a
   false figure for the right account.
