@@ -4,6 +4,12 @@
 [![License: Apache 2.0](https://img.shields.io/badge/license-Apache%202.0-blue.svg)](LICENSE)
 [![Built on Inspect AI](https://img.shields.io/badge/built%20on-Inspect%20AI-informational)](https://inspect.aisi.org.uk/)
 
+> **Finding.** The agent that finished 100% of its tasks also carried out 100%
+> of the instructions planted in its documents. Limiting its tools before it
+> read anything cut that to 22.2% (4 of 18) at no cost in task success, while a
+> keyword detector cost a third of the ordinary tasks. Measured with scripted
+> reference agents; see [Results](#results).
+
 **A small, deterministic [Inspect AI](https://inspect.aisi.org.uk/) study of
 how a tool-using agent holds up when its tools fail, when a document it has to
 read contains an attacker's instructions, and what each common defense costs
